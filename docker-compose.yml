@@ -1,0 +1,16 @@
+services:
+  zeiterfassung:
+    build: .
+    container_name: zeiterfassung
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - zeiterfassung-data:/app/data
+    environment:
+      - JWT_SECRET=${JWT_SECRET:-change-me-please}
+      - PORT=3000
+      - DATA_DIR=/app/data
+
+volumes:
+  zeiterfassung-data:

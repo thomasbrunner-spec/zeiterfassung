@@ -1,0 +1,791 @@
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import * as api from "./api.js";
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+const formatDecimal = (hours) => hours.toFixed(2);
+
+const timeToMinutes = (t) => {
+  if (!t) return 0;
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+};
+
+const calcDurationHours = (start, end) => {
+  const diff = timeToMinutes(end) - timeToMinutes(start);
+  return diff > 0 ? diff / 60 : 0;
+};
+
+const todayStr = () => new Date().toISOString().slice(0, 10);
+
+const monthName = (m) =>
+  ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"][m];
+
+const formatDate = (d) => {
+  const [y, m, day] = d.split("-");
+  return `${day}.${m}.${y}`;
+};
+
+const projectLabel = (proj) => proj ? `${proj.client} – ${proj.name}` : "–";
+
+// ─── CSV Export ─────────────────────────────────────────────────────────────
+const downloadCSV = (rows, filename) => {
+  const BOM = "\uFEFF";
+  const sep = ";";
+  const csv = BOM + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(sep)).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
+const downloadJSON = (data, filename) => {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
+// ─── Icons ──────────────────────────────────────────────────────────────────
+const Icon = ({ d, size = 20, className = "" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <path d={d} />
+  </svg>
+);
+
+const Icons = {
+  clock: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2",
+  folder: "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z",
+  download: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3",
+  upload: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12",
+  plus: "M12 5v14M5 12h14",
+  edit: "M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z",
+  trash: "M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
+  x: "M18 6L6 18M6 6l12 12",
+  check: "M20 6L9 17l-5-5",
+  home: "M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  lock: "M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zM7 11V7a5 5 0 0 1 10 0v4",
+  save: "M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8",
+  logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
+  user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+};
+
+// ─── UI Components ──────────────────────────────────────────────────────────
+const Card = ({ children, className = "" }) => (
+  <div className={`bg-white rounded-xl shadow-sm border border-gray-100 ${className}`}>{children}</div>
+);
+
+const Button = ({ children, onClick, variant = "primary", size = "md", className = "", disabled = false, title = "" }) => {
+  const base = "inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-all focus:outline-none focus:ring-2 focus:ring-offset-2";
+  const variants = {
+    primary: "bg-blue-600 text-white hover:bg-blue-700 focus:ring-blue-500",
+    secondary: "bg-gray-100 text-gray-700 hover:bg-gray-200 focus:ring-gray-400",
+    danger: "bg-red-50 text-red-600 hover:bg-red-100 focus:ring-red-400",
+    ghost: "text-gray-500 hover:text-gray-700 hover:bg-gray-50 focus:ring-gray-400",
+    success: "bg-emerald-600 text-white hover:bg-emerald-700 focus:ring-emerald-500",
+    warning: "bg-amber-500 text-white hover:bg-amber-600 focus:ring-amber-400",
+  };
+  const sizes = { sm: "px-3 py-1.5 text-sm", md: "px-4 py-2 text-sm", lg: "px-6 py-3 text-base" };
+  return (
+    <button onClick={onClick} disabled={disabled} title={title} className={`${base} ${variants[variant]} ${sizes[size]} ${disabled ? "opacity-50 cursor-not-allowed" : ""} ${className}`}>
+      {children}
+    </button>
+  );
+};
+
+const Input = ({ label, ...props }) => (
+  <div className="flex flex-col gap-1">
+    {label && <label className="text-sm font-medium text-gray-600">{label}</label>}
+    <input {...props} className={`border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent ${props.className || ""}`} />
+  </div>
+);
+
+const Select = ({ label, options, ...props }) => (
+  <div className="flex flex-col gap-1">
+    {label && <label className="text-sm font-medium text-gray-600">{label}</label>}
+    <select {...props} className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white">
+      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
+  </div>
+);
+
+const Modal = ({ open, onClose, title, children }) => {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between p-5 border-b border-gray-100">
+          <h2 className="text-lg font-semibold text-gray-800">{title}</h2>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><Icon d={Icons.x} /></button>
+        </div>
+        <div className="p-5">{children}</div>
+      </div>
+    </div>
+  );
+};
+
+const Stat = ({ label, value, sub, color = "blue" }) => {
+  const colors = { blue: "text-blue-600", emerald: "text-emerald-600", purple: "text-purple-600", amber: "text-amber-600" };
+  return (
+    <Card className="p-5">
+      <div className="text-sm text-gray-500 mb-1">{label}</div>
+      <div className={`text-2xl font-bold ${colors[color] || colors.blue}`}>{value}</div>
+      {sub && <div className="text-xs text-gray-400 mt-1">{sub}</div>}
+    </Card>
+  );
+};
+
+const Badge = ({ children, color = "gray" }) => {
+  const colors = { gray: "bg-gray-100 text-gray-600", green: "bg-emerald-100 text-emerald-700", amber: "bg-amber-100 text-amber-700" };
+  return <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ${colors[color] || colors.gray}`}>{children}</span>;
+};
+
+const TabBar = ({ tabs, active, onChange }) => (
+  <div className="flex gap-1 bg-gray-100 p-1 rounded-xl">
+    {tabs.map((t) => (
+      <button key={t.id} onClick={() => onChange(t.id)}
+        className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${active === t.id ? "bg-white text-blue-600 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}>
+        <Icon d={Icons[t.icon]} size={16} />
+        <span className="hidden sm:inline">{t.label}</span>
+      </button>
+    ))}
+  </div>
+);
+
+// ─── LOGIN / SETUP SCREEN ───────────────────────────────────────────────────
+function LoginScreen({ onLogin }) {
+  const [mode, setMode] = useState(null); // null = loading, 'setup', 'login'
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    api.authStatus().then((s) => setMode(s.needsSetup ? "setup" : "login")).catch(() => setMode("login"));
+  }, []);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      if (mode === "setup") {
+        await api.authSetup(username, password);
+      }
+      const { user } = await api.authLogin(username, password);
+      onLogin(user);
+    } catch (err) {
+      setError(err.message);
+    }
+    setLoading(false);
+  };
+
+  if (mode === null) return <div className="min-h-screen flex items-center justify-center"><div className="text-gray-400">Laden...</div></div>;
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 flex items-center justify-center px-4">
+      <Card className="w-full max-w-md p-8">
+        <div className="text-center mb-6">
+          <div className="inline-flex items-center justify-center w-14 h-14 bg-blue-100 rounded-2xl mb-4">
+            <Icon d={Icons.clock} size={28} className="text-blue-600" />
+          </div>
+          <h1 className="text-2xl font-bold text-gray-800">Zeiterfassung</h1>
+          <p className="text-sm text-gray-500 mt-1">
+            {mode === "setup" ? "Erstelle deinen Zugang" : "Bitte anmelden"}
+          </p>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <Input label="Benutzername" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="admin" autoFocus />
+          <Input label="Passwort" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={mode === "setup" ? "Min. 6 Zeichen" : "••••••"} />
+          {error && <div className="text-sm text-red-600 bg-red-50 rounded-lg p-3">{error}</div>}
+          <Button onClick={() => {}} className="w-full" size="lg" disabled={loading || !username || !password}>
+            {loading ? "..." : mode === "setup" ? "Zugang erstellen" : "Anmelden"}
+          </Button>
+        </form>
+      </Card>
+    </div>
+  );
+}
+
+// ─── MAIN APP ───────────────────────────────────────────────────────────────
+export default function App() {
+  const [user, setUser] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [tab, setTab] = useState("dashboard");
+  const [projects, setProjects] = useState([]);
+  const [entries, setEntries] = useState([]);
+  const [toast, setToast] = useState(null);
+  const fileInputRef = useRef(null);
+
+  // Check existing session
+  useEffect(() => {
+    api.authMe().then(({ user }) => setUser(user)).catch(() => {}).finally(() => setAuthChecked(true));
+  }, []);
+
+  // Load data when logged in
+  const loadData = useCallback(async () => {
+    if (!user) return;
+    try {
+      const [p, e] = await Promise.all([api.getProjects(), api.getEntries()]);
+      setProjects(p);
+      setEntries(e);
+    } catch {}
+  }, [user]);
+
+  useEffect(() => { loadData(); }, [loadData]);
+
+  useEffect(() => {
+    if (toast) { const t = setTimeout(() => setToast(null), 3000); return () => clearTimeout(t); }
+  }, [toast]);
+
+  const showToast = (msg, type = "success") => setToast({ msg, type });
+
+  // ─── CRUD wrappers ──────────────────────────────────────────────────────
+  const addProject = async (p) => {
+    const created = await api.createProject(p);
+    setProjects((prev) => [created, ...prev]);
+  };
+  const editProject = async (p) => {
+    const updated = await api.updateProject(p.id, p);
+    setProjects((prev) => prev.map((x) => x.id === p.id ? updated : x));
+  };
+  const removeProject = async (id) => {
+    await api.deleteProject(id);
+    setProjects((prev) => prev.filter((x) => x.id !== id));
+    setEntries((prev) => prev.filter((e) => e.projectId !== id));
+  };
+
+  const addEntry = async (e) => {
+    const created = await api.createEntry(e);
+    setEntries((prev) => [created, ...prev]);
+  };
+  const editEntry = async (e) => {
+    await api.updateEntry(e.id, e);
+    setEntries((prev) => prev.map((x) => x.id === e.id ? e : x));
+  };
+  const removeEntry = async (id) => {
+    await api.deleteEntry(id);
+    setEntries((prev) => prev.filter((x) => x.id !== id));
+  };
+  const handleMarkBilled = async (ids) => {
+    await api.markBilled(ids);
+    setEntries((prev) => prev.map((e) => ids.includes(e.id) ? { ...e, billed: true, billedAt: new Date().toISOString() } : e));
+    showToast(`${ids.length} Einträge als abgerechnet markiert.`);
+  };
+
+  const handleExportBackup = async () => {
+    const data = await api.exportBackup();
+    downloadJSON(data, `zeiterfassung_backup_${todayStr()}.json`);
+    showToast("Backup exportiert.");
+  };
+
+  const handleImportBackup = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    try {
+      const data = JSON.parse(text);
+      await api.importBackup(data);
+      await loadData();
+      showToast("Backup importiert.");
+    } catch { showToast("Fehler beim Import.", "error"); }
+    e.target.value = "";
+  };
+
+  const handleLogout = async () => {
+    await api.authLogout();
+    setUser(null);
+  };
+
+  // ─── Render ─────────────────────────────────────────────────────────────
+  if (!authChecked) return <div className="min-h-screen flex items-center justify-center"><div className="text-gray-400">Laden...</div></div>;
+  if (!user) return <LoginScreen onLogin={setUser} />;
+
+  const tabs = [
+    { id: "dashboard", label: "Dashboard", icon: "home" },
+    { id: "time", label: "Zeiterfassung", icon: "clock" },
+    { id: "projects", label: "Projekte", icon: "folder" },
+    { id: "billing", label: "Abrechnung", icon: "download" },
+  ];
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50">
+      <div className="max-w-6xl mx-auto px-4 py-6">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-800">Zeiterfassung</h1>
+            <p className="text-sm text-gray-500">Beraterprojekte verwalten & abrechnen</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <TabBar tabs={tabs} active={tab} onChange={setTab} />
+            <div className="flex gap-1">
+              <button onClick={handleExportBackup} title="Backup exportieren" className="text-gray-400 hover:text-gray-600 p-2 hover:bg-gray-100 rounded-lg"><Icon d={Icons.save} size={18} /></button>
+              <button onClick={() => fileInputRef.current?.click()} title="Backup importieren" className="text-gray-400 hover:text-gray-600 p-2 hover:bg-gray-100 rounded-lg"><Icon d={Icons.upload} size={18} /></button>
+              <input ref={fileInputRef} type="file" accept=".json" onChange={handleImportBackup} className="hidden" />
+              <button onClick={handleLogout} title="Abmelden" className="text-gray-400 hover:text-red-500 p-2 hover:bg-gray-100 rounded-lg"><Icon d={Icons.logout} size={18} /></button>
+            </div>
+          </div>
+        </div>
+
+        {tab === "dashboard" && <Dashboard projects={projects} entries={entries} setTab={setTab} />}
+        {tab === "time" && <TimeTracking projects={projects} entries={entries} addEntry={addEntry} updateEntry={editEntry} deleteEntry={removeEntry} />}
+        {tab === "projects" && <ProjectManager projects={projects} addProject={addProject} updateProject={editProject} deleteProject={removeProject} entries={entries} />}
+        {tab === "billing" && <Billing projects={projects} entries={entries} markAsBilled={handleMarkBilled} />}
+
+        {toast && (
+          <div className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${toast.type === "error" ? "bg-red-600 text-white" : "bg-gray-800 text-white"}`}>
+            {toast.msg}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── DASHBOARD ──────────────────────────────────────────────────────────────
+function Dashboard({ projects, entries, setTab }) {
+  const now = new Date();
+  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const monthEntries = entries.filter((e) => e.date.startsWith(currentMonth));
+  const totalHoursMonth = monthEntries.reduce((s, e) => s + (e.durationHours || 0), 0);
+  const unbilledCount = entries.filter((e) => !e.billed).length;
+  const projectHours = {};
+  monthEntries.forEach((e) => { projectHours[e.projectId] = (projectHours[e.projectId] || 0) + (e.durationHours || 0); });
+  const maxHours = Math.max(...Object.values(projectHours), 1);
+  const recentEntries = entries.slice(0, 5);
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Stat label="Stunden diesen Monat" value={formatDecimal(totalHoursMonth)} sub={`${formatDecimal(totalHoursMonth / 8)} Tage`} />
+        <Stat label="Einträge diesen Monat" value={monthEntries.length} color="emerald" />
+        <Stat label="Aktive Projekte" value={projects.length} color="purple" />
+        <Stat label="Nicht abgerechnet" value={unbilledCount} sub={`von ${entries.length} gesamt`} color="amber" />
+      </div>
+      {Object.keys(projectHours).length > 0 && (
+        <Card className="p-5">
+          <h3 className="text-sm font-semibold text-gray-700 mb-4">Stunden pro Projekt – {monthName(now.getMonth())} {now.getFullYear()}</h3>
+          <div className="space-y-3">
+            {Object.entries(projectHours).sort((a, b) => b[1] - a[1]).map(([pid, hrs]) => {
+              const proj = projects.find((p) => p.id === pid);
+              return (
+                <div key={pid} className="flex items-center gap-3">
+                  <div className="w-40 text-sm text-gray-600 truncate">{projectLabel(proj)}</div>
+                  <div className="flex-1 bg-gray-100 rounded-full h-6 relative overflow-hidden">
+                    <div className="h-full rounded-full bg-blue-500 transition-all" style={{ width: `${(hrs / maxHours) * 100}%` }} />
+                    <span className="absolute inset-0 flex items-center px-3 text-xs font-medium">{formatDecimal(hrs)}h</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+      <Card className="p-5">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-semibold text-gray-700">Letzte Einträge</h3>
+          <Button variant="ghost" size="sm" onClick={() => setTab("time")}>Alle anzeigen</Button>
+        </div>
+        {recentEntries.length === 0 ? (
+          <p className="text-sm text-gray-400 py-6 text-center">Noch keine Zeiteinträge vorhanden.</p>
+        ) : (
+          <div className="divide-y divide-gray-50">
+            {recentEntries.map((e) => {
+              const proj = projects.find((p) => p.id === e.projectId);
+              return (
+                <div key={e.id} className="py-3 flex items-center justify-between">
+                  <div>
+                    <div className="text-sm font-medium text-gray-700">
+                      {projectLabel(proj)} <span className="text-gray-400 font-normal">· {e.activity}</span>
+                      {e.billed && <Badge color="green"><Icon d={Icons.lock} size={10} /> abgerechnet</Badge>}
+                    </div>
+                    <div className="text-xs text-gray-400">{formatDate(e.date)} · {e.startTime}–{e.endTime}</div>
+                  </div>
+                  <div className="text-sm font-semibold text-blue-600">{formatDecimal(e.durationHours || 0)}h</div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+      {projects.length === 0 && (
+        <Card className="p-8 text-center">
+          <Icon d={Icons.folder} size={40} className="mx-auto text-gray-400 mb-3" />
+          <p className="text-gray-600 font-medium mb-1">Starte mit einem Projekt</p>
+          <p className="text-sm text-gray-400 mb-4">Lege zuerst ein Projekt an, um Zeiten zu erfassen.</p>
+          <Button onClick={() => setTab("projects")}>Projekt anlegen</Button>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+// ─── TIME TRACKING ──────────────────────────────────────────────────────────
+function TimeTracking({ projects, entries, addEntry, updateEntry, deleteEntry }) {
+  const [editing, setEditing] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [filter, setFilter] = useState({ project: "", month: "", status: "" });
+
+  const filtered = useMemo(() => {
+    return entries.filter((e) => {
+      if (filter.project && e.projectId !== filter.project) return false;
+      if (filter.month && !e.date.startsWith(filter.month)) return false;
+      if (filter.status === "billed" && !e.billed) return false;
+      if (filter.status === "open" && e.billed) return false;
+      return true;
+    });
+  }, [entries, filter]);
+
+  const totalFiltered = filtered.reduce((s, e) => s + (e.durationHours || 0), 0);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={() => { setEditing(null); setShowForm(true); }}><Icon d={Icons.plus} size={16} /> Neuer Eintrag</Button>
+        <div className="flex-1" />
+        <select value={filter.status} onChange={(e) => setFilter((f) => ({ ...f, status: e.target.value }))} className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
+          <option value="">Alle Status</option><option value="open">Offen</option><option value="billed">Abgerechnet</option>
+        </select>
+        <select value={filter.project} onChange={(e) => setFilter((f) => ({ ...f, project: e.target.value }))} className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
+          <option value="">Alle Projekte</option>
+          {projects.map((p) => <option key={p.id} value={p.id}>{projectLabel(p)}</option>)}
+        </select>
+        <input type="month" value={filter.month} onChange={(e) => setFilter((f) => ({ ...f, month: e.target.value }))} className="border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+      </div>
+
+      {filtered.length > 0 && (
+        <div className="text-sm text-gray-500">
+          {filtered.length} Einträge · <span className="font-semibold text-blue-600">{formatDecimal(totalFiltered)}h</span> ({formatDecimal(totalFiltered / 8)} Tage)
+          {" · "}<span className="text-emerald-600">{filtered.filter((e) => e.billed).length} abgerechnet</span>
+          {" · "}<span className="text-amber-600">{filtered.filter((e) => !e.billed).length} offen</span>
+        </div>
+      )}
+
+      <Modal open={showForm} onClose={() => setShowForm(false)} title={editing ? "Eintrag bearbeiten" : "Neuer Zeiteintrag"}>
+        <TimeEntryForm projects={projects} initial={editing} onSave={async (e) => { if (editing) await updateEntry(e); else await addEntry(e); setShowForm(false); setEditing(null); }} onCancel={() => { setShowForm(false); setEditing(null); }} />
+      </Modal>
+
+      <Card>
+        {filtered.length === 0 ? <p className="text-sm text-gray-400 py-12 text-center">Keine Einträge gefunden.</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-gray-100 text-left text-gray-500">
+                  <th className="p-3 font-medium">Status</th><th className="p-3 font-medium">Datum</th><th className="p-3 font-medium">Projekt</th>
+                  <th className="p-3 font-medium">Tätigkeit</th><th className="p-3 font-medium">Beschreibung</th>
+                  <th className="p-3 font-medium">Von</th><th className="p-3 font-medium">Bis</th>
+                  <th className="p-3 font-medium text-right">Stunden</th><th className="p-3 font-medium text-right">Tage</th><th className="p-3" />
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((e) => {
+                  const proj = projects.find((p) => p.id === e.projectId);
+                  const isBilled = e.billed;
+                  return (
+                    <tr key={e.id} className={`border-b border-gray-50 transition ${isBilled ? "bg-gray-50/50" : "hover:bg-blue-50/30"}`}>
+                      <td className="p-3">{isBilled ? <Badge color="green"><Icon d={Icons.lock} size={10} /> Abgerechnet</Badge> : <Badge color="amber">Offen</Badge>}</td>
+                      <td className="p-3 whitespace-nowrap">{formatDate(e.date)}</td>
+                      <td className="p-3">{projectLabel(proj)}</td>
+                      <td className="p-3 text-gray-500">{e.activity}</td>
+                      <td className="p-3 text-gray-500 max-w-[200px] truncate">{e.description}</td>
+                      <td className="p-3 whitespace-nowrap">{e.startTime}</td>
+                      <td className="p-3 whitespace-nowrap">{e.endTime}</td>
+                      <td className="p-3 text-right font-medium">{formatDecimal(e.durationHours || 0)}</td>
+                      <td className="p-3 text-right text-gray-500">{formatDecimal((e.durationHours || 0) / 8)}</td>
+                      <td className="p-3">{!isBilled && (
+                        <div className="flex gap-1 justify-end">
+                          <button onClick={() => { setEditing(e); setShowForm(true); }} className="text-gray-400 hover:text-blue-600 p-1"><Icon d={Icons.edit} size={14} /></button>
+                          <button onClick={async () => { if (confirm("Eintrag löschen?")) await deleteEntry(e.id); }} className="text-gray-400 hover:text-red-500 p-1"><Icon d={Icons.trash} size={14} /></button>
+                        </div>
+                      )}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="bg-gray-50 font-semibold">
+                  <td className="p-3" colSpan={7}>Gesamt</td>
+                  <td className="p-3 text-right">{formatDecimal(totalFiltered)}h</td>
+                  <td className="p-3 text-right">{formatDecimal(totalFiltered / 8)}</td><td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+// ─── TIME ENTRY FORM ────────────────────────────────────────────────────────
+function TimeEntryForm({ projects, initial, onSave, onCancel }) {
+  const [form, setForm] = useState(initial || { date: todayStr(), projectId: projects[0]?.id || "", activity: "", startTime: "09:00", endTime: "17:00", description: "" });
+  const [saving, setSaving] = useState(false);
+  const selectedProject = projects.find((p) => p.id === form.projectId);
+  const activities = selectedProject?.activities || [];
+
+  useEffect(() => {
+    if (!initial && activities.length > 0 && !activities.find((a) => a.name === form.activity)) {
+      setForm((f) => ({ ...f, activity: activities[0].name }));
+    }
+  }, [form.projectId]);
+
+  const durationHours = calcDurationHours(form.startTime, form.endTime);
+
+  const handleSubmit = async () => {
+    if (!form.projectId || durationHours <= 0) return;
+    setSaving(true);
+    try { await onSave({ ...form, durationHours }); } catch {} finally { setSaving(false); }
+  };
+
+  if (projects.length === 0) return <p className="text-sm text-gray-500">Bitte lege zuerst ein Projekt an.</p>;
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-4">
+        <Input label="Datum" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+        <Select label="Projekt" value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })} options={projects.map((p) => ({ value: p.id, label: projectLabel(p) }))} />
+      </div>
+      <div className="grid grid-cols-3 gap-4">
+        <Input label="Von" type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} />
+        <Input label="Bis" type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} />
+        <div className="flex flex-col gap-1">
+          <label className="text-sm font-medium text-gray-600">Dauer</label>
+          <div className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 font-semibold text-blue-600">
+            {formatDecimal(durationHours)}h ({formatDecimal(durationHours / 8)} Tage)
+          </div>
+        </div>
+      </div>
+      {activities.length > 0 && (
+        <Select label="Tätigkeit" value={form.activity} onChange={(e) => setForm({ ...form, activity: e.target.value })} options={activities.map((a) => ({ value: a.name, label: `${a.name} (${a.dailyRate}€/Tag)` }))} />
+      )}
+      <Input label="Beschreibung" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Kurze Beschreibung der Tätigkeit..." />
+      <div className="flex gap-3 justify-end pt-2">
+        <Button variant="secondary" onClick={onCancel}>Abbrechen</Button>
+        <Button onClick={handleSubmit} disabled={durationHours <= 0 || saving}><Icon d={Icons.check} size={16} /> {initial ? "Speichern" : "Eintragen"}</Button>
+      </div>
+    </div>
+  );
+}
+
+// ─── PROJECT MANAGER ────────────────────────────────────────────────────────
+function ProjectManager({ projects, addProject, updateProject, deleteProject, entries }) {
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState(null);
+
+  return (
+    <div className="space-y-4">
+      <Button onClick={() => { setEditing(null); setShowForm(true); }}><Icon d={Icons.plus} size={16} /> Neues Projekt</Button>
+      <Modal open={showForm} onClose={() => setShowForm(false)} title={editing ? "Projekt bearbeiten" : "Neues Projekt"}>
+        <ProjectForm initial={editing} onSave={async (p) => { if (editing) await updateProject(p); else await addProject(p); setShowForm(false); setEditing(null); }} onCancel={() => { setShowForm(false); setEditing(null); }} />
+      </Modal>
+      {projects.length === 0 ? <Card className="p-12 text-center"><p className="text-gray-400">Noch keine Projekte angelegt.</p></Card> : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {projects.map((p) => {
+            const projEntries = entries.filter((e) => e.projectId === p.id);
+            const totalH = projEntries.reduce((s, e) => s + (e.durationHours || 0), 0);
+            const billedH = projEntries.filter((e) => e.billed).reduce((s, e) => s + (e.durationHours || 0), 0);
+            return (
+              <Card key={p.id} className="p-5">
+                <div className="flex items-start justify-between">
+                  <div><h3 className="font-semibold text-gray-800">{p.name}</h3><p className="text-sm text-gray-500">{p.client}</p></div>
+                  <div className="flex gap-1">
+                    <button onClick={() => { setEditing(p); setShowForm(true); }} className="text-gray-400 hover:text-blue-600 p-1"><Icon d={Icons.edit} size={16} /></button>
+                    <button onClick={async () => { if (confirm(`Projekt "${p.name}" und alle Zeiteinträge löschen?`)) await deleteProject(p.id); }} className="text-gray-400 hover:text-red-500 p-1"><Icon d={Icons.trash} size={16} /></button>
+                  </div>
+                </div>
+                <div className="mt-3 text-sm text-gray-500">
+                  {formatDecimal(totalH)}h erfasst · {projEntries.length} Einträge
+                  {billedH > 0 && <span className="text-emerald-600 ml-2">· {formatDecimal(billedH)}h abgerechnet</span>}
+                </div>
+                {p.activities.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {p.activities.map((a, i) => <span key={i} className="bg-blue-50 text-blue-700 text-xs px-2 py-1 rounded-full">{a.name}: {a.dailyRate}€/Tag</span>)}
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── PROJECT FORM ───────────────────────────────────────────────────────────
+function ProjectForm({ initial, onSave, onCancel }) {
+  const [form, setForm] = useState(initial || { name: "", client: "", activities: [{ name: "Projektarbeit", dailyRate: 1200 }] });
+  const [saving, setSaving] = useState(false);
+
+  const addActivity = () => setForm({ ...form, activities: [...form.activities, { name: "", dailyRate: 0 }] });
+  const removeActivity = (i) => setForm({ ...form, activities: form.activities.filter((_, j) => j !== i) });
+  const updateActivity = (i, field, val) => {
+    const acts = [...form.activities];
+    acts[i] = { ...acts[i], [field]: field === "dailyRate" ? Number(val) : val };
+    setForm({ ...form, activities: acts });
+  };
+  const valid = form.name && form.client && form.activities.length > 0 && form.activities.every((a) => a.name && a.dailyRate > 0);
+
+  return (
+    <div className="space-y-4">
+      <Input label="Projektname" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="z.B. Digitalisierung Vertrieb" />
+      <Input label="Kunde" value={form.client} onChange={(e) => setForm({ ...form, client: e.target.value })} placeholder="z.B. Acme GmbH" />
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <label className="text-sm font-medium text-gray-600">Tätigkeiten & Tagessätze</label>
+          <Button variant="ghost" size="sm" onClick={addActivity}><Icon d={Icons.plus} size={14} /> Hinzufügen</Button>
+        </div>
+        <div className="space-y-2">
+          {form.activities.map((a, i) => (
+            <div key={i} className="flex gap-2 items-center">
+              <input className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Tätigkeit" value={a.name} onChange={(e) => updateActivity(i, "name", e.target.value)} />
+              <div className="flex items-center gap-1">
+                <input className="w-24 border border-gray-200 rounded-lg px-3 py-2 text-sm text-right" type="number" value={a.dailyRate} onChange={(e) => updateActivity(i, "dailyRate", e.target.value)} />
+                <span className="text-sm text-gray-500">€/Tag</span>
+              </div>
+              {form.activities.length > 1 && <button onClick={() => removeActivity(i)} className="text-gray-400 hover:text-red-500 p-1"><Icon d={Icons.x} size={14} /></button>}
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-gray-400 mt-2">1 Tag = 8 Stunden.</p>
+      </div>
+      <div className="flex gap-3 justify-end pt-2">
+        <Button variant="secondary" onClick={onCancel}>Abbrechen</Button>
+        <Button onClick={async () => { setSaving(true); try { await onSave(form); } finally { setSaving(false); } }} disabled={!valid || saving}><Icon d={Icons.check} size={16} /> {initial ? "Speichern" : "Anlegen"}</Button>
+      </div>
+    </div>
+  );
+}
+
+// ─── BILLING / EXPORT ───────────────────────────────────────────────────────
+function Billing({ projects, entries, markAsBilled }) {
+  const now = new Date();
+  const [fromDate, setFromDate] = useState(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`);
+  const [toDate, setToDate] = useState(todayStr());
+  const [projectFilter, setProjectFilter] = useState("");
+  const [showBilled, setShowBilled] = useState(false);
+
+  const filtered = useMemo(() => {
+    return entries.filter((e) => e.date >= fromDate && e.date <= toDate).filter((e) => !projectFilter || e.projectId === projectFilter).filter((e) => showBilled || !e.billed).sort((a, b) => a.date.localeCompare(b.date));
+  }, [entries, fromDate, toDate, projectFilter, showBilled]);
+
+  const unbilledFiltered = filtered.filter((e) => !e.billed);
+  const totalHours = filtered.reduce((s, e) => s + (e.durationHours || 0), 0);
+  const totalDays = totalHours / 8;
+
+  const byProject = {};
+  filtered.forEach((e) => {
+    if (!byProject[e.projectId]) byProject[e.projectId] = { hours: 0, entries: 0, byActivity: {} };
+    byProject[e.projectId].hours += e.durationHours || 0;
+    byProject[e.projectId].entries += 1;
+    if (!byProject[e.projectId].byActivity[e.activity]) byProject[e.projectId].byActivity[e.activity] = 0;
+    byProject[e.projectId].byActivity[e.activity] += e.durationHours || 0;
+  });
+
+  const handleExportCSV = () => {
+    const header = ["Datum", "Kunde – Projekt", "Tätigkeit", "Beschreibung", "Von", "Bis", "Stunden", "Tage", "Tagessatz (€)", "Betrag (€)", "Status"];
+    const rows = filtered.map((e) => {
+      const proj = projects.find((p) => p.id === e.projectId);
+      const act = proj?.activities?.find((a) => a.name === e.activity);
+      const dailyRate = act?.dailyRate || 0;
+      const days = (e.durationHours || 0) / 8;
+      return [formatDate(e.date), projectLabel(proj), e.activity, e.description, e.startTime, e.endTime, formatDecimal(e.durationHours || 0), formatDecimal(days), dailyRate, formatDecimal(days * dailyRate), e.billed ? "Abgerechnet" : "Offen"];
+    });
+    const totalAmount = filtered.reduce((s, e) => { const proj = projects.find((p) => p.id === e.projectId); const act = proj?.activities?.find((a) => a.name === e.activity); return s + ((e.durationHours || 0) / 8) * (act?.dailyRate || 0); }, 0);
+    rows.push(["", "", "", "", "", "GESAMT:", formatDecimal(totalHours), formatDecimal(totalDays), "", formatDecimal(totalAmount), ""]);
+    downloadCSV([header, ...rows], `Abrechnung_${fromDate}_${toDate}.csv`);
+  };
+
+  const handleMarkBilled = () => {
+    const ids = unbilledFiltered.map((e) => e.id);
+    if (ids.length && confirm(`${ids.length} offene Einträge als abgerechnet markieren?\n\nAbgerechnete Einträge können nicht mehr bearbeitet werden.`)) {
+      markAsBilled(ids);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <Card className="p-5">
+        <h3 className="text-sm font-semibold text-gray-700 mb-4">Abrechnungszeitraum</h3>
+        <div className="flex flex-wrap gap-4 items-end">
+          <Input label="Von" type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+          <Input label="Bis" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          <Select label="Projekt" value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} options={[{ value: "", label: "Alle Projekte" }, ...projects.map((p) => ({ value: p.id, label: projectLabel(p) }))]} />
+          <div className="flex flex-col gap-1">
+            <label className="text-sm font-medium text-gray-600">Anzeige</label>
+            <label className="flex items-center gap-2 border border-gray-200 rounded-lg px-3 py-2 text-sm cursor-pointer hover:bg-gray-50">
+              <input type="checkbox" checked={showBilled} onChange={(e) => setShowBilled(e.target.checked)} className="rounded" />Abgerechnete anzeigen
+            </label>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 mt-4">
+          <Button variant="success" onClick={handleExportCSV} disabled={!filtered.length}><Icon d={Icons.download} size={16} /> CSV Export</Button>
+          <Button variant="secondary" onClick={() => window.print()} disabled={!filtered.length}>PDF drucken</Button>
+          <Button variant="warning" onClick={handleMarkBilled} disabled={!unbilledFiltered.length}><Icon d={Icons.lock} size={16} /> {unbilledFiltered.length} Einträge abrechnen</Button>
+        </div>
+      </Card>
+
+      {Object.keys(byProject).length > 0 && (
+        <Card className="p-5">
+          <h3 className="text-sm font-semibold text-gray-700 mb-4">Zusammenfassung</h3>
+          <div className="space-y-4">
+            {Object.entries(byProject).map(([pid, data]) => {
+              const proj = projects.find((p) => p.id === pid);
+              return (
+                <div key={pid} className="border-b border-gray-50 pb-3">
+                  <div className="flex justify-between">
+                    <span className="font-medium text-gray-800">{projectLabel(proj)}</span>
+                    <div className="font-semibold text-blue-600">{formatDecimal(data.hours)}h · {formatDecimal(data.hours / 8)} Tage</div>
+                  </div>
+                  <div className="flex flex-wrap gap-2 mt-1">
+                    {Object.entries(data.byActivity).map(([act, hrs]) => <span key={act} className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded">{act}: {formatDecimal(hrs)}h</span>)}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
+      <Card>
+        {!filtered.length ? <p className="text-sm text-gray-400 py-12 text-center">Keine Einträge im gewählten Zeitraum.</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="border-b border-gray-100 text-left text-gray-500">
+                <th className="p-3 font-medium">Status</th><th className="p-3 font-medium">Datum</th><th className="p-3 font-medium">Kunde – Projekt</th>
+                <th className="p-3 font-medium">Tätigkeit</th><th className="p-3 font-medium">Beschreibung</th>
+                <th className="p-3 font-medium">Von</th><th className="p-3 font-medium">Bis</th>
+                <th className="p-3 font-medium text-right">Stunden</th><th className="p-3 font-medium text-right">Tage</th>
+              </tr></thead>
+              <tbody>
+                {filtered.map((e) => {
+                  const proj = projects.find((p) => p.id === e.projectId);
+                  return (
+                    <tr key={e.id} className={`border-b border-gray-50 ${e.billed ? "bg-emerald-50/30" : ""}`}>
+                      <td className="p-3">{e.billed ? <Badge color="green"><Icon d={Icons.lock} size={10} /> Abgerechnet</Badge> : <Badge color="amber">Offen</Badge>}</td>
+                      <td className="p-3 whitespace-nowrap">{formatDate(e.date)}</td><td className="p-3">{projectLabel(proj)}</td>
+                      <td className="p-3 text-gray-500">{e.activity}</td><td className="p-3 text-gray-500 max-w-[200px] truncate">{e.description}</td>
+                      <td className="p-3">{e.startTime}</td><td className="p-3">{e.endTime}</td>
+                      <td className="p-3 text-right font-medium">{formatDecimal(e.durationHours || 0)}</td>
+                      <td className="p-3 text-right">{formatDecimal((e.durationHours || 0) / 8)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot><tr className="bg-blue-50 font-semibold text-blue-800">
+                <td className="p-3" colSpan={7}>Gesamtsumme</td>
+                <td className="p-3 text-right">{formatDecimal(totalHours)}h</td>
+                <td className="p-3 text-right">{formatDecimal(totalDays)}</td>
+              </tr></tfoot>
+            </table>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

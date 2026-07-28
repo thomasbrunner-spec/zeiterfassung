@@ -77,18 +77,18 @@ const Icons = {
 
 // ─── UI Components ──────────────────────────────────────────────────────────
 const Card = ({ children, className = "" }) => (
-  <div className={`bg-white rounded-xl shadow-sm border border-gray-100 ${className}`}>{children}</div>
+  <div className={`bg-surface rounded-xl shadow-sm border border-slate/20 ${className}`}>{children}</div>
 );
 
 const Button = ({ children, onClick, variant = "primary", size = "md", className = "", disabled = false, title = "" }) => {
-  const base = "inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-all focus:outline-none focus:ring-2 focus:ring-offset-2";
+  const base = "inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-ink";
   const variants = {
-    primary: "bg-blue-600 text-white hover:bg-blue-700 focus:ring-blue-500",
-    secondary: "bg-gray-100 text-gray-700 hover:bg-gray-200 focus:ring-gray-400",
-    danger: "bg-red-50 text-red-600 hover:bg-red-100 focus:ring-red-400",
-    ghost: "text-gray-500 hover:text-gray-700 hover:bg-gray-50 focus:ring-gray-400",
-    success: "bg-emerald-600 text-white hover:bg-emerald-700 focus:ring-emerald-500",
-    warning: "bg-amber-500 text-white hover:bg-amber-600 focus:ring-amber-400",
+    primary: "bg-signal text-white hover:bg-deep focus:ring-signal",
+    secondary: "bg-white/5 text-text hover:bg-white/10 focus:ring-slate",
+    danger: "bg-danger/10 text-danger hover:bg-danger/20 focus:ring-danger",
+    ghost: "text-text-dim hover:text-text hover:bg-white/5 focus:ring-slate",
+    success: "bg-success text-white hover:brightness-110 focus:ring-success",
+    warning: "bg-warning text-ink hover:brightness-110 focus:ring-warning",
   };
   const sizes = { sm: "px-3 py-1.5 text-sm", md: "px-4 py-2 text-sm", lg: "px-6 py-3 text-base" };
   return (
@@ -100,15 +100,15 @@ const Button = ({ children, onClick, variant = "primary", size = "md", className
 
 const Input = ({ label, ...props }) => (
   <div className="flex flex-col gap-1">
-    {label && <label className="text-sm font-medium text-gray-600">{label}</label>}
-    <input {...props} className={`border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent ${props.className || ""}`} />
+    {label && <label className="text-sm font-medium text-text-dim">{label}</label>}
+    <input {...props} className={`bg-ink/50 border border-slate/40 text-text placeholder-text-muted rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-signal focus:border-transparent ${props.className || ""}`} />
   </div>
 );
 
 const Select = ({ label, options, ...props }) => (
   <div className="flex flex-col gap-1">
-    {label && <label className="text-sm font-medium text-gray-600">{label}</label>}
-    <select {...props} className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white">
+    {label && <label className="text-sm font-medium text-text-dim">{label}</label>}
+    <select {...props} className="bg-ink/50 border border-slate/40 text-text rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-signal focus:border-transparent">
       {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
   </div>
@@ -117,11 +117,11 @@ const Select = ({ label, options, ...props }) => (
 const Modal = ({ open, onClose, title, children }) => {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between p-5 border-b border-gray-100">
-          <h2 className="text-lg font-semibold text-gray-800">{title}</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><Icon d={Icons.x} /></button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-surface rounded-2xl shadow-2xl border border-slate/20 w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between p-5 border-b border-slate/20">
+          <h2 className="text-lg font-semibold text-text">{title}</h2>
+          <button onClick={onClose} className="text-text-muted hover:text-text"><Icon d={Icons.x} /></button>
         </div>
         <div className="p-5">{children}</div>
       </div>
@@ -130,26 +130,26 @@ const Modal = ({ open, onClose, title, children }) => {
 };
 
 const Stat = ({ label, value, sub, color = "blue" }) => {
-  const colors = { blue: "text-blue-600", emerald: "text-emerald-600", purple: "text-purple-600", amber: "text-amber-600" };
+  const colors = { blue: "text-signal", emerald: "text-success", purple: "text-text", amber: "text-warning" };
   return (
     <Card className="p-5">
-      <div className="text-sm text-gray-500 mb-1">{label}</div>
-      <div className={`text-2xl font-bold ${colors[color] || colors.blue}`}>{value}</div>
-      {sub && <div className="text-xs text-gray-400 mt-1">{sub}</div>}
+      <div className="text-sm text-text-dim mb-1">{label}</div>
+      <div className={`text-2xl font-bold font-mono tabular-nums ${colors[color] || colors.blue}`}>{value}</div>
+      {sub && <div className="text-xs text-text-muted mt-1">{sub}</div>}
     </Card>
   );
 };
 
 const Badge = ({ children, color = "gray" }) => {
-  const colors = { gray: "bg-gray-100 text-gray-600", green: "bg-emerald-100 text-emerald-700", amber: "bg-amber-100 text-amber-700" };
+  const colors = { gray: "bg-white/10 text-text-dim", green: "bg-success/15 text-success", amber: "bg-warning/15 text-warning" };
   return <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ${colors[color] || colors.gray}`}>{children}</span>;
 };
 
 const TabBar = ({ tabs, active, onChange }) => (
-  <div className="flex gap-1 bg-gray-100 p-1 rounded-xl">
+  <div className="flex gap-1 bg-white/5 p-1 rounded-xl">
     {tabs.map((t) => (
       <button key={t.id} onClick={() => onChange(t.id)}
-        className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${active === t.id ? "bg-white text-blue-600 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}>
+        className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${active === t.id ? "bg-signal/15 text-signal shadow-sm" : "text-text-dim hover:text-text"}`}>
         <Icon d={Icons[t.icon]} size={16} />
         <span className="hidden sm:inline">{t.label}</span>
       </button>
@@ -185,24 +185,24 @@ function LoginScreen({ onLogin }) {
     setLoading(false);
   };
 
-  if (mode === null) return <div className="min-h-screen flex items-center justify-center"><div className="text-gray-400">Laden...</div></div>;
+  if (mode === null) return <div className="min-h-screen flex items-center justify-center"><div className="text-text-muted">Laden...</div></div>;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 flex items-center justify-center px-4">
+    <div className="min-h-screen bg-ink flex items-center justify-center px-4">
       <Card className="w-full max-w-md p-8">
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 bg-blue-100 rounded-2xl mb-4">
-            <Icon d={Icons.clock} size={28} className="text-blue-600" />
+          <div className="inline-flex items-center justify-center w-14 h-14 bg-signal/15 rounded-2xl mb-4">
+            <Icon d={Icons.clock} size={28} className="text-signal" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-800">Zeiterfassung</h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <h1 className="text-2xl font-bold text-text">Zeiterfassung</h1>
+          <p className="text-sm text-text-dim mt-1">
             {mode === "setup" ? "Erstelle deinen Zugang" : "Bitte anmelden"}
           </p>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input label="Benutzername" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="admin" autoFocus />
           <Input label="Passwort" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={mode === "setup" ? "Min. 6 Zeichen" : "••••••"} />
-          {error && <div className="text-sm text-red-600 bg-red-50 rounded-lg p-3">{error}</div>}
+          {error && <div className="text-sm text-danger bg-danger/10 rounded-lg p-3">{error}</div>}
           <Button onClick={() => {}} className="w-full" size="lg" disabled={loading || !username || !password}>
             {loading ? "..." : mode === "setup" ? "Zugang erstellen" : "Anmelden"}
           </Button>
@@ -303,7 +303,7 @@ export default function App() {
   };
 
   // ─── Render ─────────────────────────────────────────────────────────────
-  if (!authChecked) return <div className="min-h-screen flex items-center justify-center"><div className="text-gray-400">Laden...</div></div>;
+  if (!authChecked) return <div className="min-h-screen flex items-center justify-center"><div className="text-text-muted">Laden...</div></div>;
   if (!user) return <LoginScreen onLogin={setUser} />;
 
   const tabs = [
@@ -314,20 +314,20 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50">
+    <div className="min-h-screen bg-ink">
       <div className="max-w-6xl mx-auto px-4 py-6">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-gray-800">Zeiterfassung</h1>
-            <p className="text-sm text-gray-500">Beraterprojekte verwalten & abrechnen</p>
+            <h1 className="text-2xl font-bold text-text">Zeiterfassung</h1>
+            <p className="text-sm text-text-dim">Beraterprojekte verwalten & abrechnen</p>
           </div>
           <div className="flex items-center gap-3">
             <TabBar tabs={tabs} active={tab} onChange={setTab} />
             <div className="flex gap-1">
-              <button onClick={handleExportBackup} title="Backup exportieren" className="text-gray-400 hover:text-gray-600 p-2 hover:bg-gray-100 rounded-lg"><Icon d={Icons.save} size={18} /></button>
-              <button onClick={() => fileInputRef.current?.click()} title="Backup importieren" className="text-gray-400 hover:text-gray-600 p-2 hover:bg-gray-100 rounded-lg"><Icon d={Icons.upload} size={18} /></button>
+              <button onClick={handleExportBackup} title="Backup exportieren" className="text-text-muted hover:text-text p-2 hover:bg-white/10 rounded-lg"><Icon d={Icons.save} size={18} /></button>
+              <button onClick={() => fileInputRef.current?.click()} title="Backup importieren" className="text-text-muted hover:text-text p-2 hover:bg-white/10 rounded-lg"><Icon d={Icons.upload} size={18} /></button>
               <input ref={fileInputRef} type="file" accept=".json" onChange={handleImportBackup} className="hidden" />
-              <button onClick={handleLogout} title="Abmelden" className="text-gray-400 hover:text-red-500 p-2 hover:bg-gray-100 rounded-lg"><Icon d={Icons.logout} size={18} /></button>
+              <button onClick={handleLogout} title="Abmelden" className="text-text-muted hover:text-danger p-2 hover:bg-white/10 rounded-lg"><Icon d={Icons.logout} size={18} /></button>
             </div>
           </div>
         </div>
@@ -338,7 +338,7 @@ export default function App() {
         {tab === "billing" && <Billing projects={projects} entries={entries} markAsBilled={handleMarkBilled} />}
 
         {toast && (
-          <div className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${toast.type === "error" ? "bg-red-600 text-white" : "bg-gray-800 text-white"}`}>
+          <div className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${toast.type === "error" ? "bg-danger text-white" : "bg-surface text-text border border-slate/30"}`}>
             {toast.msg}
           </div>
         )}
@@ -369,16 +369,16 @@ function Dashboard({ projects, entries, setTab }) {
       </div>
       {Object.keys(projectHours).length > 0 && (
         <Card className="p-5">
-          <h3 className="text-sm font-semibold text-gray-700 mb-4">Stunden pro Projekt – {monthName(now.getMonth())} {now.getFullYear()}</h3>
+          <h3 className="text-sm font-semibold text-text mb-4">Stunden pro Projekt – {monthName(now.getMonth())} {now.getFullYear()}</h3>
           <div className="space-y-3">
             {Object.entries(projectHours).sort((a, b) => b[1] - a[1]).map(([pid, hrs]) => {
               const proj = projects.find((p) => p.id === pid);
               return (
                 <div key={pid} className="flex items-center gap-3">
-                  <div className="w-40 text-sm text-gray-600 truncate">{projectLabel(proj)}</div>
-                  <div className="flex-1 bg-gray-100 rounded-full h-6 relative overflow-hidden">
-                    <div className="h-full rounded-full bg-blue-500 transition-all" style={{ width: `${(hrs / maxHours) * 100}%` }} />
-                    <span className="absolute inset-0 flex items-center px-3 text-xs font-medium">{formatDecimal(hrs)}h</span>
+                  <div className="w-40 text-sm text-text-dim truncate">{projectLabel(proj)}</div>
+                  <div className="flex-1 bg-white/10 rounded-full h-6 relative overflow-hidden">
+                    <div className="h-full rounded-full bg-signal transition-all" style={{ width: `${(hrs / maxHours) * 100}%` }} />
+                    <span className="absolute inset-0 flex items-center px-3 text-xs font-medium font-mono tabular-nums text-text">{formatDecimal(hrs)}h</span>
                   </div>
                 </div>
               );
@@ -388,25 +388,25 @@ function Dashboard({ projects, entries, setTab }) {
       )}
       <Card className="p-5">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-semibold text-gray-700">Letzte Einträge</h3>
+          <h3 className="text-sm font-semibold text-text">Letzte Einträge</h3>
           <Button variant="ghost" size="sm" onClick={() => setTab("time")}>Alle anzeigen</Button>
         </div>
         {recentEntries.length === 0 ? (
-          <p className="text-sm text-gray-400 py-6 text-center">Noch keine Zeiteinträge vorhanden.</p>
+          <p className="text-sm text-text-muted py-6 text-center">Noch keine Zeiteinträge vorhanden.</p>
         ) : (
-          <div className="divide-y divide-gray-50">
+          <div className="divide-y divide-white/5">
             {recentEntries.map((e) => {
               const proj = projects.find((p) => p.id === e.projectId);
               return (
                 <div key={e.id} className="py-3 flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-medium text-gray-700">
-                      {projectLabel(proj)} <span className="text-gray-400 font-normal">· {e.activity}</span>
+                    <div className="text-sm font-medium text-text">
+                      {projectLabel(proj)} <span className="text-text-muted font-normal">· {e.activity}</span>
                       {e.billed && <Badge color="green"><Icon d={Icons.lock} size={10} /> abgerechnet</Badge>}
                     </div>
-                    <div className="text-xs text-gray-400">{formatDate(e.date)} · {e.startTime}–{e.endTime}</div>
+                    <div className="text-xs text-text-muted font-mono">{formatDate(e.date)} · {e.startTime}–{e.endTime}</div>
                   </div>
-                  <div className="text-sm font-semibold text-blue-600">{formatDecimal(e.durationHours || 0)}h</div>
+                  <div className="text-sm font-semibold font-mono tabular-nums text-signal">{formatDecimal(e.durationHours || 0)}h</div>
                 </div>
               );
             })}
@@ -415,9 +415,9 @@ function Dashboard({ projects, entries, setTab }) {
       </Card>
       {projects.length === 0 && (
         <Card className="p-8 text-center">
-          <Icon d={Icons.folder} size={40} className="mx-auto text-gray-400 mb-3" />
-          <p className="text-gray-600 font-medium mb-1">Starte mit einem Projekt</p>
-          <p className="text-sm text-gray-400 mb-4">Lege zuerst ein Projekt an, um Zeiten zu erfassen.</p>
+          <Icon d={Icons.folder} size={40} className="mx-auto text-text-muted mb-3" />
+          <p className="text-text font-medium mb-1">Starte mit einem Projekt</p>
+          <p className="text-sm text-text-muted mb-4">Lege zuerst ein Projekt an, um Zeiten zu erfassen.</p>
           <Button onClick={() => setTab("projects")}>Projekt anlegen</Button>
         </Card>
       )}
@@ -448,21 +448,21 @@ function TimeTracking({ projects, entries, addEntry, updateEntry, deleteEntry })
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => { setEditing(null); setShowForm(true); }}><Icon d={Icons.plus} size={16} /> Neuer Eintrag</Button>
         <div className="flex-1" />
-        <select value={filter.status} onChange={(e) => setFilter((f) => ({ ...f, status: e.target.value }))} className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
+        <select value={filter.status} onChange={(e) => setFilter((f) => ({ ...f, status: e.target.value }))} className="bg-ink/50 border border-slate/40 text-text rounded-lg px-3 py-2 text-sm">
           <option value="">Alle Status</option><option value="open">Offen</option><option value="billed">Abgerechnet</option>
         </select>
-        <select value={filter.project} onChange={(e) => setFilter((f) => ({ ...f, project: e.target.value }))} className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
+        <select value={filter.project} onChange={(e) => setFilter((f) => ({ ...f, project: e.target.value }))} className="bg-ink/50 border border-slate/40 text-text rounded-lg px-3 py-2 text-sm">
           <option value="">Alle Projekte</option>
           {projects.map((p) => <option key={p.id} value={p.id}>{projectLabel(p)}</option>)}
         </select>
-        <input type="month" value={filter.month} onChange={(e) => setFilter((f) => ({ ...f, month: e.target.value }))} className="border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+        <input type="month" value={filter.month} onChange={(e) => setFilter((f) => ({ ...f, month: e.target.value }))} className="bg-ink/50 border border-slate/40 text-text rounded-lg px-3 py-2 text-sm" />
       </div>
 
       {filtered.length > 0 && (
-        <div className="text-sm text-gray-500">
-          {filtered.length} Einträge · <span className="font-semibold text-blue-600">{formatDecimal(totalFiltered)}h</span> ({formatDecimal(totalFiltered / 8)} Tage)
-          {" · "}<span className="text-emerald-600">{filtered.filter((e) => e.billed).length} abgerechnet</span>
-          {" · "}<span className="text-amber-600">{filtered.filter((e) => !e.billed).length} offen</span>
+        <div className="text-sm text-text-dim">
+          {filtered.length} Einträge · <span className="font-semibold font-mono tabular-nums text-signal">{formatDecimal(totalFiltered)}h</span> ({formatDecimal(totalFiltered / 8)} Tage)
+          {" · "}<span className="text-success">{filtered.filter((e) => e.billed).length} abgerechnet</span>
+          {" · "}<span className="text-warning">{filtered.filter((e) => !e.billed).length} offen</span>
         </div>
       )}
 
@@ -471,11 +471,11 @@ function TimeTracking({ projects, entries, addEntry, updateEntry, deleteEntry })
       </Modal>
 
       <Card>
-        {filtered.length === 0 ? <p className="text-sm text-gray-400 py-12 text-center">Keine Einträge gefunden.</p> : (
+        {filtered.length === 0 ? <p className="text-sm text-text-muted py-12 text-center">Keine Einträge gefunden.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-gray-100 text-left text-gray-500">
+                <tr className="border-b border-slate/20 text-left text-text-dim">
                   <th className="p-3 font-medium">Status</th><th className="p-3 font-medium">Datum</th><th className="p-3 font-medium">Projekt</th>
                   <th className="p-3 font-medium">Tätigkeit</th><th className="p-3 font-medium">Beschreibung</th>
                   <th className="p-3 font-medium">Von</th><th className="p-3 font-medium">Bis</th>
@@ -487,20 +487,20 @@ function TimeTracking({ projects, entries, addEntry, updateEntry, deleteEntry })
                   const proj = projects.find((p) => p.id === e.projectId);
                   const isBilled = e.billed;
                   return (
-                    <tr key={e.id} className={`border-b border-gray-50 transition ${isBilled ? "bg-gray-50/50" : "hover:bg-blue-50/30"}`}>
+                    <tr key={e.id} className={`border-b border-white/5 transition ${isBilled ? "bg-white/5" : "hover:bg-signal/5"}`}>
                       <td className="p-3">{isBilled ? <Badge color="green"><Icon d={Icons.lock} size={10} /> Abgerechnet</Badge> : <Badge color="amber">Offen</Badge>}</td>
-                      <td className="p-3 whitespace-nowrap">{formatDate(e.date)}</td>
-                      <td className="p-3">{projectLabel(proj)}</td>
-                      <td className="p-3 text-gray-500">{e.activity}</td>
-                      <td className="p-3 text-gray-500 max-w-[200px] truncate">{e.description}</td>
-                      <td className="p-3 whitespace-nowrap">{e.startTime}</td>
-                      <td className="p-3 whitespace-nowrap">{e.endTime}</td>
-                      <td className="p-3 text-right font-medium">{formatDecimal(e.durationHours || 0)}</td>
-                      <td className="p-3 text-right text-gray-500">{formatDecimal((e.durationHours || 0) / 8)}</td>
+                      <td className="p-3 whitespace-nowrap font-mono">{formatDate(e.date)}</td>
+                      <td className="p-3 text-text">{projectLabel(proj)}</td>
+                      <td className="p-3 text-text-dim">{e.activity}</td>
+                      <td className="p-3 text-text-dim max-w-[200px] truncate">{e.description}</td>
+                      <td className="p-3 whitespace-nowrap font-mono">{e.startTime}</td>
+                      <td className="p-3 whitespace-nowrap font-mono">{e.endTime}</td>
+                      <td className="p-3 text-right font-medium font-mono tabular-nums text-text">{formatDecimal(e.durationHours || 0)}</td>
+                      <td className="p-3 text-right font-mono tabular-nums text-text-dim">{formatDecimal((e.durationHours || 0) / 8)}</td>
                       <td className="p-3">{!isBilled && (
                         <div className="flex gap-1 justify-end">
-                          <button onClick={() => { setEditing(e); setShowForm(true); }} className="text-gray-400 hover:text-blue-600 p-1"><Icon d={Icons.edit} size={14} /></button>
-                          <button onClick={async () => { if (confirm("Eintrag löschen?")) await deleteEntry(e.id); }} className="text-gray-400 hover:text-red-500 p-1"><Icon d={Icons.trash} size={14} /></button>
+                          <button onClick={() => { setEditing(e); setShowForm(true); }} className="text-text-muted hover:text-signal p-1"><Icon d={Icons.edit} size={14} /></button>
+                          <button onClick={async () => { if (confirm("Eintrag löschen?")) await deleteEntry(e.id); }} className="text-text-muted hover:text-danger p-1"><Icon d={Icons.trash} size={14} /></button>
                         </div>
                       )}</td>
                     </tr>
@@ -508,10 +508,10 @@ function TimeTracking({ projects, entries, addEntry, updateEntry, deleteEntry })
                 })}
               </tbody>
               <tfoot>
-                <tr className="bg-gray-50 font-semibold">
+                <tr className="bg-white/5 font-semibold text-text">
                   <td className="p-3" colSpan={7}>Gesamt</td>
-                  <td className="p-3 text-right">{formatDecimal(totalFiltered)}h</td>
-                  <td className="p-3 text-right">{formatDecimal(totalFiltered / 8)}</td><td />
+                  <td className="p-3 text-right font-mono tabular-nums">{formatDecimal(totalFiltered)}h</td>
+                  <td className="p-3 text-right font-mono tabular-nums">{formatDecimal(totalFiltered / 8)}</td><td />
                 </tr>
               </tfoot>
             </table>
@@ -543,7 +543,7 @@ function TimeEntryForm({ projects, initial, onSave, onCancel }) {
     try { await onSave({ ...form, durationHours }); } catch {} finally { setSaving(false); }
   };
 
-  if (projects.length === 0) return <p className="text-sm text-gray-500">Bitte lege zuerst ein Projekt an.</p>;
+  if (projects.length === 0) return <p className="text-sm text-text-dim">Bitte lege zuerst ein Projekt an.</p>;
 
   return (
     <div className="space-y-4">
@@ -555,8 +555,8 @@ function TimeEntryForm({ projects, initial, onSave, onCancel }) {
         <Input label="Von" type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} />
         <Input label="Bis" type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} />
         <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium text-gray-600">Dauer</label>
-          <div className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 font-semibold text-blue-600">
+          <label className="text-sm font-medium text-text-dim">Dauer</label>
+          <div className="bg-ink/50 border border-slate/40 rounded-lg px-3 py-2 text-sm font-semibold font-mono tabular-nums text-signal">
             {formatDecimal(durationHours)}h ({formatDecimal(durationHours / 8)} Tage)
           </div>
         </div>
@@ -584,7 +584,7 @@ function ProjectManager({ projects, addProject, updateProject, deleteProject, en
       <Modal open={showForm} onClose={() => setShowForm(false)} title={editing ? "Projekt bearbeiten" : "Neues Projekt"}>
         <ProjectForm initial={editing} onSave={async (p) => { if (editing) await updateProject(p); else await addProject(p); setShowForm(false); setEditing(null); }} onCancel={() => { setShowForm(false); setEditing(null); }} />
       </Modal>
-      {projects.length === 0 ? <Card className="p-12 text-center"><p className="text-gray-400">Noch keine Projekte angelegt.</p></Card> : (
+      {projects.length === 0 ? <Card className="p-12 text-center"><p className="text-text-muted">Noch keine Projekte angelegt.</p></Card> : (
         <div className="grid gap-4 md:grid-cols-2">
           {projects.map((p) => {
             const projEntries = entries.filter((e) => e.projectId === p.id);
@@ -593,19 +593,19 @@ function ProjectManager({ projects, addProject, updateProject, deleteProject, en
             return (
               <Card key={p.id} className="p-5">
                 <div className="flex items-start justify-between">
-                  <div><h3 className="font-semibold text-gray-800">{p.name}</h3><p className="text-sm text-gray-500">{p.client}</p></div>
+                  <div><h3 className="font-semibold text-text">{p.name}</h3><p className="text-sm text-text-dim">{p.client}</p></div>
                   <div className="flex gap-1">
-                    <button onClick={() => { setEditing(p); setShowForm(true); }} className="text-gray-400 hover:text-blue-600 p-1"><Icon d={Icons.edit} size={16} /></button>
-                    <button onClick={async () => { if (confirm(`Projekt "${p.name}" und alle Zeiteinträge löschen?`)) await deleteProject(p.id); }} className="text-gray-400 hover:text-red-500 p-1"><Icon d={Icons.trash} size={16} /></button>
+                    <button onClick={() => { setEditing(p); setShowForm(true); }} className="text-text-muted hover:text-signal p-1"><Icon d={Icons.edit} size={16} /></button>
+                    <button onClick={async () => { if (confirm(`Projekt "${p.name}" und alle Zeiteinträge löschen?`)) await deleteProject(p.id); }} className="text-text-muted hover:text-danger p-1"><Icon d={Icons.trash} size={16} /></button>
                   </div>
                 </div>
-                <div className="mt-3 text-sm text-gray-500">
+                <div className="mt-3 text-sm text-text-dim">
                   {formatDecimal(totalH)}h erfasst · {projEntries.length} Einträge
-                  {billedH > 0 && <span className="text-emerald-600 ml-2">· {formatDecimal(billedH)}h abgerechnet</span>}
+                  {billedH > 0 && <span className="text-success ml-2">· {formatDecimal(billedH)}h abgerechnet</span>}
                 </div>
                 {p.activities.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {p.activities.map((a, i) => <span key={i} className="bg-blue-50 text-blue-700 text-xs px-2 py-1 rounded-full">{a.name}: {a.dailyRate}€/Tag</span>)}
+                    {p.activities.map((a, i) => <span key={i} className="bg-signal/15 text-signal text-xs px-2 py-1 rounded-full">{a.name}: {a.dailyRate}€/Tag</span>)}
                   </div>
                 )}
               </Card>
@@ -637,22 +637,22 @@ function ProjectForm({ initial, onSave, onCancel }) {
       <Input label="Kunde" value={form.client} onChange={(e) => setForm({ ...form, client: e.target.value })} placeholder="z.B. Acme GmbH" />
       <div>
         <div className="flex items-center justify-between mb-2">
-          <label className="text-sm font-medium text-gray-600">Tätigkeiten & Tagessätze</label>
+          <label className="text-sm font-medium text-text-dim">Tätigkeiten & Tagessätze</label>
           <Button variant="ghost" size="sm" onClick={addActivity}><Icon d={Icons.plus} size={14} /> Hinzufügen</Button>
         </div>
         <div className="space-y-2">
           {form.activities.map((a, i) => (
             <div key={i} className="flex gap-2 items-center">
-              <input className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Tätigkeit" value={a.name} onChange={(e) => updateActivity(i, "name", e.target.value)} />
+              <input className="flex-1 bg-ink/50 border border-slate/40 text-text placeholder-text-muted rounded-lg px-3 py-2 text-sm" placeholder="Tätigkeit" value={a.name} onChange={(e) => updateActivity(i, "name", e.target.value)} />
               <div className="flex items-center gap-1">
-                <input className="w-24 border border-gray-200 rounded-lg px-3 py-2 text-sm text-right" type="number" value={a.dailyRate} onChange={(e) => updateActivity(i, "dailyRate", e.target.value)} />
-                <span className="text-sm text-gray-500">€/Tag</span>
+                <input className="w-24 bg-ink/50 border border-slate/40 text-text rounded-lg px-3 py-2 text-sm text-right font-mono tabular-nums" type="number" value={a.dailyRate} onChange={(e) => updateActivity(i, "dailyRate", e.target.value)} />
+                <span className="text-sm text-text-dim">€/Tag</span>
               </div>
-              {form.activities.length > 1 && <button onClick={() => removeActivity(i)} className="text-gray-400 hover:text-red-500 p-1"><Icon d={Icons.x} size={14} /></button>}
+              {form.activities.length > 1 && <button onClick={() => removeActivity(i)} className="text-text-muted hover:text-danger p-1"><Icon d={Icons.x} size={14} /></button>}
             </div>
           ))}
         </div>
-        <p className="text-xs text-gray-400 mt-2">1 Tag = 8 Stunden.</p>
+        <p className="text-xs text-text-muted mt-2">1 Tag = 8 Stunden.</p>
       </div>
       <div className="flex gap-3 justify-end pt-2">
         <Button variant="secondary" onClick={onCancel}>Abbrechen</Button>
@@ -711,15 +711,15 @@ function Billing({ projects, entries, markAsBilled }) {
   return (
     <div className="space-y-6">
       <Card className="p-5">
-        <h3 className="text-sm font-semibold text-gray-700 mb-4">Abrechnungszeitraum</h3>
+        <h3 className="text-sm font-semibold text-text mb-4">Abrechnungszeitraum</h3>
         <div className="flex flex-wrap gap-4 items-end">
           <Input label="Von" type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
           <Input label="Bis" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
           <Select label="Projekt" value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} options={[{ value: "", label: "Alle Projekte" }, ...projects.map((p) => ({ value: p.id, label: projectLabel(p) }))]} />
           <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-gray-600">Anzeige</label>
-            <label className="flex items-center gap-2 border border-gray-200 rounded-lg px-3 py-2 text-sm cursor-pointer hover:bg-gray-50">
-              <input type="checkbox" checked={showBilled} onChange={(e) => setShowBilled(e.target.checked)} className="rounded" />Abgerechnete anzeigen
+            <label className="text-sm font-medium text-text-dim">Anzeige</label>
+            <label className="flex items-center gap-2 border border-slate/40 rounded-lg px-3 py-2 text-sm cursor-pointer hover:bg-white/5 text-text">
+              <input type="checkbox" checked={showBilled} onChange={(e) => setShowBilled(e.target.checked)} className="rounded accent-signal" />Abgerechnete anzeigen
             </label>
           </div>
         </div>
@@ -732,18 +732,18 @@ function Billing({ projects, entries, markAsBilled }) {
 
       {Object.keys(byProject).length > 0 && (
         <Card className="p-5">
-          <h3 className="text-sm font-semibold text-gray-700 mb-4">Zusammenfassung</h3>
+          <h3 className="text-sm font-semibold text-text mb-4">Zusammenfassung</h3>
           <div className="space-y-4">
             {Object.entries(byProject).map(([pid, data]) => {
               const proj = projects.find((p) => p.id === pid);
               return (
-                <div key={pid} className="border-b border-gray-50 pb-3">
+                <div key={pid} className="border-b border-white/5 pb-3">
                   <div className="flex justify-between">
-                    <span className="font-medium text-gray-800">{projectLabel(proj)}</span>
-                    <div className="font-semibold text-blue-600">{formatDecimal(data.hours)}h · {formatDecimal(data.hours / 8)} Tage</div>
+                    <span className="font-medium text-text">{projectLabel(proj)}</span>
+                    <div className="font-semibold font-mono tabular-nums text-signal">{formatDecimal(data.hours)}h · {formatDecimal(data.hours / 8)} Tage</div>
                   </div>
                   <div className="flex flex-wrap gap-2 mt-1">
-                    {Object.entries(data.byActivity).map(([act, hrs]) => <span key={act} className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded">{act}: {formatDecimal(hrs)}h</span>)}
+                    {Object.entries(data.byActivity).map(([act, hrs]) => <span key={act} className="text-xs bg-white/10 text-text-dim px-2 py-0.5 rounded">{act}: {formatDecimal(hrs)}h</span>)}
                   </div>
                 </div>
               );
@@ -753,10 +753,10 @@ function Billing({ projects, entries, markAsBilled }) {
       )}
 
       <Card>
-        {!filtered.length ? <p className="text-sm text-gray-400 py-12 text-center">Keine Einträge im gewählten Zeitraum.</p> : (
+        {!filtered.length ? <p className="text-sm text-text-muted py-12 text-center">Keine Einträge im gewählten Zeitraum.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead><tr className="border-b border-gray-100 text-left text-gray-500">
+              <thead><tr className="border-b border-slate/20 text-left text-text-dim">
                 <th className="p-3 font-medium">Status</th><th className="p-3 font-medium">Datum</th><th className="p-3 font-medium">Kunde – Projekt</th>
                 <th className="p-3 font-medium">Tätigkeit</th><th className="p-3 font-medium">Beschreibung</th>
                 <th className="p-3 font-medium">Von</th><th className="p-3 font-medium">Bis</th>
@@ -766,21 +766,21 @@ function Billing({ projects, entries, markAsBilled }) {
                 {filtered.map((e) => {
                   const proj = projects.find((p) => p.id === e.projectId);
                   return (
-                    <tr key={e.id} className={`border-b border-gray-50 ${e.billed ? "bg-emerald-50/30" : ""}`}>
+                    <tr key={e.id} className={`border-b border-white/5 ${e.billed ? "bg-success/5" : ""}`}>
                       <td className="p-3">{e.billed ? <Badge color="green"><Icon d={Icons.lock} size={10} /> Abgerechnet</Badge> : <Badge color="amber">Offen</Badge>}</td>
-                      <td className="p-3 whitespace-nowrap">{formatDate(e.date)}</td><td className="p-3">{projectLabel(proj)}</td>
-                      <td className="p-3 text-gray-500">{e.activity}</td><td className="p-3 text-gray-500 max-w-[200px] truncate">{e.description}</td>
-                      <td className="p-3">{e.startTime}</td><td className="p-3">{e.endTime}</td>
-                      <td className="p-3 text-right font-medium">{formatDecimal(e.durationHours || 0)}</td>
-                      <td className="p-3 text-right">{formatDecimal((e.durationHours || 0) / 8)}</td>
+                      <td className="p-3 whitespace-nowrap font-mono">{formatDate(e.date)}</td><td className="p-3 text-text">{projectLabel(proj)}</td>
+                      <td className="p-3 text-text-dim">{e.activity}</td><td className="p-3 text-text-dim max-w-[200px] truncate">{e.description}</td>
+                      <td className="p-3 font-mono">{e.startTime}</td><td className="p-3 font-mono">{e.endTime}</td>
+                      <td className="p-3 text-right font-medium font-mono tabular-nums text-text">{formatDecimal(e.durationHours || 0)}</td>
+                      <td className="p-3 text-right font-mono tabular-nums text-text-dim">{formatDecimal((e.durationHours || 0) / 8)}</td>
                     </tr>
                   );
                 })}
               </tbody>
-              <tfoot><tr className="bg-blue-50 font-semibold text-blue-800">
+              <tfoot><tr className="bg-signal/10 font-semibold text-signal">
                 <td className="p-3" colSpan={7}>Gesamtsumme</td>
-                <td className="p-3 text-right">{formatDecimal(totalHours)}h</td>
-                <td className="p-3 text-right">{formatDecimal(totalDays)}</td>
+                <td className="p-3 text-right font-mono tabular-nums">{formatDecimal(totalHours)}h</td>
+                <td className="p-3 text-right font-mono tabular-nums">{formatDecimal(totalDays)}</td>
               </tr></tfoot>
             </table>
           </div>

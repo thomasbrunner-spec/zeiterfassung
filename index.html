@@ -3,8 +3,77 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
     <title>Zeiterfassung</title>
+
+    <!-- StratPool CI – Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Tailwind (CDN) + StratPool Token-Config -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      // StratPool Design Tokens (spiegelt @stratpool/design-system tailwind.preset)
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              ink: "#0B1020",
+              surface: "#14182A",
+              signal: "#3B82F6",
+              deep: "#1D4ED8",
+              text: { DEFAULT: "#E8E8F0", dim: "#A0A0B8", muted: "#6A6A80" },
+              slate: "#64748B",
+              success: "#10B981",
+              warning: "#F59E0B",
+              danger: "#EF4444",
+              info: "#3B82F6",
+            },
+            fontFamily: {
+              display: ["Plus Jakarta Sans", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+              sans: ["Plus Jakarta Sans", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+              mono: ["Geist Mono", "ui-monospace", "SF Mono", "Menlo", "monospace"],
+            },
+            letterSpacing: { wordmark: "0.125em" },
+          },
+        },
+      };
+    </script>
+
+    <!-- StratPool CI – Dark-Mode Base -->
+    <style>
+      html,
+      body {
+        background-color: #0b1020;
+        color: #e8e8f0;
+        font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        color-scheme: dark;
+      }
+      ::selection {
+        background-color: #3b82f6;
+        color: #0b1020;
+      }
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #0b1020;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #64748b;
+        border-radius: 9999px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #6a6a80;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

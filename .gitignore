@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Env
+.env
+.env.local
+
+# Build output
+dist/
+
+# Data (SQLite DB + WAL)
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Logs
+*.log
+
+# OS
+.DS_Store

@@ -317,7 +317,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-ink">
-      <div className="max-w-6xl mx-auto px-4 py-6">
+      <div className="max-w-7xl mx-auto px-4 py-6">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl font-bold text-text">Zeiterfassung</h1>
@@ -802,35 +802,37 @@ function Billing({ projects, entries, markAsBilled }) {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="border-b border-slate/20 text-left text-text-dim">
-                <th className="p-3 font-medium">Status</th><th className="p-3 font-medium">Datum</th><th className="p-3 font-medium">Kunde – Projekt</th>
-                <th className="p-3 font-medium">Tätigkeit</th><th className="p-3 font-medium">Beschreibung</th>
-                <th className="p-3 font-medium">Von</th><th className="p-3 font-medium">Bis</th>
-                <th className="p-3 font-medium text-right">Stunden</th><th className="p-3 font-medium text-right">Tage</th>
-                <th className="p-3 font-medium text-right">Tagessatz</th><th className="p-3 font-medium text-right">Betrag</th>
+                <th className="px-2.5 py-2 font-medium">Status</th><th className="px-2.5 py-2 font-medium">Datum</th><th className="px-2.5 py-2 font-medium">Kunde – Projekt</th>
+                <th className="px-2.5 py-2 font-medium">Tätigkeit</th><th className="px-2.5 py-2 font-medium">Beschreibung</th>
+                <th className="px-2.5 py-2 font-medium">Von</th><th className="px-2.5 py-2 font-medium">Bis</th>
+                <th className="px-2.5 py-2 font-medium text-right">Stunden</th><th className="px-2.5 py-2 font-medium text-right">Tage</th>
+                <th className="px-2.5 py-2 font-medium text-right">Tagessatz</th><th className="px-2.5 py-2 font-medium text-right">Betrag</th>
               </tr></thead>
               <tbody>
                 {filtered.map((e) => {
                   const proj = projects.find((p) => p.id === e.projectId);
                   return (
                     <tr key={e.id} className={`border-b border-white/5 ${e.billed ? "bg-success/5" : ""}`}>
-                      <td className="p-3">{e.billed ? <Badge color="green"><Icon d={Icons.lock} size={10} /> Abgerechnet</Badge> : <Badge color="amber">Offen</Badge>}</td>
-                      <td className="p-3 whitespace-nowrap font-mono">{formatDate(e.date)}</td><td className="p-3 text-text">{projectLabel(proj)}</td>
-                      <td className="p-3 text-text-dim">{e.activity}</td><td className="p-3 text-text-dim max-w-[200px] truncate">{e.description}</td>
-                      <td className="p-3 font-mono">{e.startTime}</td><td className="p-3 font-mono">{e.endTime}</td>
-                      <td className="p-3 text-right font-medium font-mono tabular-nums text-text">{formatDecimal(e.durationHours || 0)}</td>
-                      <td className="p-3 text-right font-mono tabular-nums text-text-dim">{formatDecimal((e.durationHours || 0) / 8)}</td>
-                      <td className="p-3 text-right whitespace-nowrap font-mono tabular-nums text-text-dim">{formatEUR(rateFor(e))}</td>
-                      <td className="p-3 text-right whitespace-nowrap font-mono tabular-nums text-text">{formatEUR(amountFor(e))}</td>
+                      <td className="px-2.5 py-2">{e.billed ? <Badge color="green"><Icon d={Icons.lock} size={10} /> Abgerechnet</Badge> : <Badge color="amber">Offen</Badge>}</td>
+                      <td className="px-2.5 py-2 whitespace-nowrap font-mono">{formatDate(e.date)}</td>
+                      <td className="px-2.5 py-2 text-text"><div className="max-w-[200px] truncate" title={projectLabel(proj)}>{projectLabel(proj)}</div></td>
+                      <td className="px-2.5 py-2 text-text-dim"><div className="max-w-[140px] truncate" title={e.activity}>{e.activity}</div></td>
+                      <td className="px-2.5 py-2 text-text-dim"><div className="max-w-[220px] truncate" title={e.description}>{e.description}</div></td>
+                      <td className="px-2.5 py-2 font-mono">{e.startTime}</td><td className="px-2.5 py-2 font-mono">{e.endTime}</td>
+                      <td className="px-2.5 py-2 text-right font-medium font-mono tabular-nums text-text">{formatDecimal(e.durationHours || 0)}</td>
+                      <td className="px-2.5 py-2 text-right font-mono tabular-nums text-text-dim">{formatDecimal((e.durationHours || 0) / 8)}</td>
+                      <td className="px-2.5 py-2 text-right whitespace-nowrap font-mono tabular-nums text-text-dim">{formatEUR(rateFor(e))}</td>
+                      <td className="px-2.5 py-2 text-right whitespace-nowrap font-mono tabular-nums text-text">{formatEUR(amountFor(e))}</td>
                     </tr>
                   );
                 })}
               </tbody>
               <tfoot><tr className="bg-signal/10 font-semibold text-signal">
-                <td className="p-3" colSpan={7}>Gesamtsumme</td>
-                <td className="p-3 text-right font-mono tabular-nums">{formatDecimal(totalHours)}h</td>
-                <td className="p-3 text-right font-mono tabular-nums">{formatDecimal(totalDays)}</td>
-                <td className="p-3"></td>
-                <td className="p-3 text-right whitespace-nowrap font-mono tabular-nums">{formatEUR(totalAmount)}</td>
+                <td className="px-2.5 py-2" colSpan={7}>Gesamtsumme</td>
+                <td className="px-2.5 py-2 text-right font-mono tabular-nums">{formatDecimal(totalHours)}h</td>
+                <td className="px-2.5 py-2 text-right font-mono tabular-nums">{formatDecimal(totalDays)}</td>
+                <td className="px-2.5 py-2"></td>
+                <td className="px-2.5 py-2 text-right whitespace-nowrap font-mono tabular-nums">{formatEUR(totalAmount)}</td>
               </tr></tfoot>
             </table>
           </div>

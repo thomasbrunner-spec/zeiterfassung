@@ -4,6 +4,8 @@ import * as api from "./api.js";
 // ─── Helpers ────────────────────────────────────────────────────────────────
 const formatDecimal = (hours) => hours.toFixed(2);
 
+const formatEUR = (n) => (n || 0).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+
 const timeToMinutes = (t) => {
   if (!t) return 0;
   const [h, m] = t.split(":").map(Number);
@@ -678,11 +680,19 @@ function Billing({ projects, entries, markAsBilled }) {
   const totalHours = filtered.reduce((s, e) => s + (e.durationHours || 0), 0);
   const totalDays = totalHours / 8;
 
+  const rateFor = (e) => {
+    const proj = projects.find((p) => p.id === e.projectId);
+    return proj?.activities?.find((a) => a.name === e.activity)?.dailyRate || 0;
+  };
+  const amountFor = (e) => ((e.durationHours || 0) / 8) * rateFor(e);
+  const totalAmount = filtered.reduce((s, e) => s + amountFor(e), 0);
+
   const byProject = {};
   filtered.forEach((e) => {
-    if (!byProject[e.projectId]) byProject[e.projectId] = { hours: 0, entries: 0, byActivity: {} };
+    if (!byProject[e.projectId]) byProject[e.projectId] = { hours: 0, entries: 0, amount: 0, byActivity: {} };
     byProject[e.projectId].hours += e.durationHours || 0;
     byProject[e.projectId].entries += 1;
+    byProject[e.projectId].amount += amountFor(e);
     if (!byProject[e.projectId].byActivity[e.activity]) byProject[e.projectId].byActivity[e.activity] = 0;
     byProject[e.projectId].byActivity[e.activity] += e.durationHours || 0;
   });
@@ -690,15 +700,49 @@ function Billing({ projects, entries, markAsBilled }) {
   const handleExportCSV = () => {
     const header = ["Datum", "Kunde – Projekt", "Tätigkeit", "Beschreibung", "Von", "Bis", "Stunden", "Tage", "Tagessatz (€)", "Betrag (€)", "Status"];
     const rows = filtered.map((e) => {
-      const proj = projects.find((p) => p.id === e.projectId);
-      const act = proj?.activities?.find((a) => a.name === e.activity);
-      const dailyRate = act?.dailyRate || 0;
       const days = (e.durationHours || 0) / 8;
-      return [formatDate(e.date), projectLabel(proj), e.activity, e.description, e.startTime, e.endTime, formatDecimal(e.durationHours || 0), formatDecimal(days), dailyRate, formatDecimal(days * dailyRate), e.billed ? "Abgerechnet" : "Offen"];
+      return [formatDate(e.date), projectLabel(projects.find((p) => p.id === e.projectId)), e.activity, e.description, e.startTime, e.endTime, formatDecimal(e.durationHours || 0), formatDecimal(days), rateFor(e), formatDecimal(amountFor(e)), e.billed ? "Abgerechnet" : "Offen"];
     });
-    const totalAmount = filtered.reduce((s, e) => { const proj = projects.find((p) => p.id === e.projectId); const act = proj?.activities?.find((a) => a.name === e.activity); return s + ((e.durationHours || 0) / 8) * (act?.dailyRate || 0); }, 0);
     rows.push(["", "", "", "", "", "GESAMT:", formatDecimal(totalHours), formatDecimal(totalDays), "", formatDecimal(totalAmount), ""]);
     downloadCSV([header, ...rows], `Abrechnung_${fromDate}_${toDate}.csv`);
+  };
+
+  const handleExportXLSX = async () => {
+    const writeXlsxFile = (await import("write-excel-file/browser")).default;
+    const EUR = '#,##0.00" €"';
+    const headerRow = ["Datum", "Kunde – Projekt", "Tätigkeit", "Beschreibung", "Von", "Bis", "Stunden", "Tage", "Tagessatz (€)", "Betrag (€)", "Status"]
+      .map((h) => ({ value: h, fontWeight: "bold" }));
+    const dataRows = filtered.map((e) => {
+      const days = (e.durationHours || 0) / 8;
+      return [
+        { value: formatDate(e.date), type: String },
+        { value: projectLabel(projects.find((p) => p.id === e.projectId)), type: String },
+        { value: e.activity, type: String },
+        { value: e.description || "", type: String },
+        { value: e.startTime, type: String },
+        { value: e.endTime, type: String },
+        { value: e.durationHours || 0, type: Number, format: "0.00" },
+        { value: days, type: Number, format: "0.00" },
+        { value: rateFor(e), type: Number, format: EUR },
+        { value: amountFor(e), type: Number, format: EUR },
+        { value: e.billed ? "Abgerechnet" : "Offen", type: String },
+      ];
+    });
+    const totalRow = [
+      { value: "GESAMT", fontWeight: "bold" },
+      null, null, null, null, null,
+      { value: totalHours, type: Number, format: "0.00", fontWeight: "bold" },
+      { value: totalDays, type: Number, format: "0.00", fontWeight: "bold" },
+      null,
+      { value: totalAmount, type: Number, format: EUR, fontWeight: "bold" },
+      null,
+    ];
+    const columns = [{ width: 12 }, { width: 30 }, { width: 18 }, { width: 32 }, { width: 8 }, { width: 8 }, { width: 10 }, { width: 8 }, { width: 15 }, { width: 15 }, { width: 13 }];
+    await writeXlsxFile([headerRow, ...dataRows, totalRow], {
+      columns,
+      sheet: "Abrechnung",
+      fileName: `Abrechnung_${fromDate}_${toDate}.xlsx`,
+    });
   };
 
   const handleMarkBilled = () => {
@@ -724,7 +768,8 @@ function Billing({ projects, entries, markAsBilled }) {
           </div>
         </div>
         <div className="flex flex-wrap gap-2 mt-4">
-          <Button variant="success" onClick={handleExportCSV} disabled={!filtered.length}><Icon d={Icons.download} size={16} /> CSV Export</Button>
+          <Button variant="success" onClick={handleExportXLSX} disabled={!filtered.length}><Icon d={Icons.download} size={16} /> Excel Export</Button>
+          <Button variant="secondary" onClick={handleExportCSV} disabled={!filtered.length}><Icon d={Icons.download} size={16} /> CSV</Button>
           <Button variant="secondary" onClick={() => window.print()} disabled={!filtered.length}>PDF drucken</Button>
           <Button variant="warning" onClick={handleMarkBilled} disabled={!unbilledFiltered.length}><Icon d={Icons.lock} size={16} /> {unbilledFiltered.length} Einträge abrechnen</Button>
         </div>
@@ -740,7 +785,7 @@ function Billing({ projects, entries, markAsBilled }) {
                 <div key={pid} className="border-b border-white/5 pb-3">
                   <div className="flex justify-between">
                     <span className="font-medium text-text">{projectLabel(proj)}</span>
-                    <div className="font-semibold font-mono tabular-nums text-signal">{formatDecimal(data.hours)}h · {formatDecimal(data.hours / 8)} Tage</div>
+                    <div className="font-semibold font-mono tabular-nums text-signal">{formatDecimal(data.hours)}h · {formatDecimal(data.hours / 8)} Tage · {formatEUR(data.amount)}</div>
                   </div>
                   <div className="flex flex-wrap gap-2 mt-1">
                     {Object.entries(data.byActivity).map(([act, hrs]) => <span key={act} className="text-xs bg-white/10 text-text-dim px-2 py-0.5 rounded">{act}: {formatDecimal(hrs)}h</span>)}
@@ -761,6 +806,7 @@ function Billing({ projects, entries, markAsBilled }) {
                 <th className="p-3 font-medium">Tätigkeit</th><th className="p-3 font-medium">Beschreibung</th>
                 <th className="p-3 font-medium">Von</th><th className="p-3 font-medium">Bis</th>
                 <th className="p-3 font-medium text-right">Stunden</th><th className="p-3 font-medium text-right">Tage</th>
+                <th className="p-3 font-medium text-right">Tagessatz</th><th className="p-3 font-medium text-right">Betrag</th>
               </tr></thead>
               <tbody>
                 {filtered.map((e) => {
@@ -773,6 +819,8 @@ function Billing({ projects, entries, markAsBilled }) {
                       <td className="p-3 font-mono">{e.startTime}</td><td className="p-3 font-mono">{e.endTime}</td>
                       <td className="p-3 text-right font-medium font-mono tabular-nums text-text">{formatDecimal(e.durationHours || 0)}</td>
                       <td className="p-3 text-right font-mono tabular-nums text-text-dim">{formatDecimal((e.durationHours || 0) / 8)}</td>
+                      <td className="p-3 text-right whitespace-nowrap font-mono tabular-nums text-text-dim">{formatEUR(rateFor(e))}</td>
+                      <td className="p-3 text-right whitespace-nowrap font-mono tabular-nums text-text">{formatEUR(amountFor(e))}</td>
                     </tr>
                   );
                 })}
@@ -781,6 +829,8 @@ function Billing({ projects, entries, markAsBilled }) {
                 <td className="p-3" colSpan={7}>Gesamtsumme</td>
                 <td className="p-3 text-right font-mono tabular-nums">{formatDecimal(totalHours)}h</td>
                 <td className="p-3 text-right font-mono tabular-nums">{formatDecimal(totalDays)}</td>
+                <td className="p-3"></td>
+                <td className="p-3 text-right whitespace-nowrap font-mono tabular-nums">{formatEUR(totalAmount)}</td>
               </tr></tfoot>
             </table>
           </div>

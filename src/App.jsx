@@ -438,7 +438,7 @@ function TimeTracking({ projects, entries, addEntry, updateEntry, deleteEntry })
       if (filter.status === "billed" && !e.billed) return false;
       if (filter.status === "open" && e.billed) return false;
       return true;
-    });
+    }).sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime));
   }, [entries, filter]);
 
   const totalFiltered = filtered.reduce((s, e) => s + (e.durationHours || 0), 0);

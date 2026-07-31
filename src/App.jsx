@@ -337,7 +337,7 @@ export default function App() {
         {tab === "dashboard" && <Dashboard projects={projects} entries={entries} setTab={setTab} />}
         {tab === "time" && <TimeTracking projects={projects} entries={entries} addEntry={addEntry} updateEntry={editEntry} deleteEntry={removeEntry} />}
         {tab === "projects" && <ProjectManager projects={projects} addProject={addProject} updateProject={editProject} deleteProject={removeProject} entries={entries} />}
-        {tab === "billing" && <Billing projects={projects} entries={entries} markAsBilled={handleMarkBilled} />}
+        {tab === "billing" && <Billing projects={projects} entries={entries} markAsBilled={handleMarkBilled} showToast={showToast} />}
 
         {toast && (
           <div className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${toast.type === "error" ? "bg-danger text-white" : "bg-surface text-text border border-slate/30"}`}>
@@ -665,7 +665,7 @@ function ProjectForm({ initial, onSave, onCancel }) {
 }
 
 // ─── BILLING / EXPORT ───────────────────────────────────────────────────────
-function Billing({ projects, entries, markAsBilled }) {
+function Billing({ projects, entries, markAsBilled, showToast }) {
   const now = new Date();
   const [fromDate, setFromDate] = useState(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`);
   const [toDate, setToDate] = useState(todayStr());
@@ -708,6 +708,15 @@ function Billing({ projects, entries, markAsBilled }) {
   };
 
   const handleExportXLSX = async () => {
+    try {
+      await buildXlsx();
+    } catch (err) {
+      console.error("Excel-Export fehlgeschlagen:", err);
+      showToast?.("Excel-Export fehlgeschlagen.", "error");
+    }
+  };
+
+  const buildXlsx = async () => {
     const writeXlsxFile = (await import("write-excel-file/browser")).default;
     const EUR = '#,##0.00" €"';
     const headerRow = ["Datum", "Kunde – Projekt", "Tätigkeit", "Beschreibung", "Von", "Bis", "Stunden", "Tage", "Tagessatz (€)", "Betrag (€)", "Status"]
@@ -738,11 +747,12 @@ function Billing({ projects, entries, markAsBilled }) {
       null,
     ];
     const columns = [{ width: 12 }, { width: 30 }, { width: 18 }, { width: 32 }, { width: 8 }, { width: 8 }, { width: 10 }, { width: 8 }, { width: 15 }, { width: 15 }, { width: 13 }];
+    // write-excel-file v4: writeXlsxFile() returns { toBlob, toFile } — the download
+    // is only triggered by .toFile(), there is no `fileName` option.
     await writeXlsxFile([headerRow, ...dataRows, totalRow], {
       columns,
       sheet: "Abrechnung",
-      fileName: `Abrechnung_${fromDate}_${toDate}.xlsx`,
-    });
+    }).toFile(`Abrechnung_${fromDate}_${toDate}.xlsx`);
   };
 
   const handleMarkBilled = () => {

@@ -1,6 +1,6 @@
 # Projektstatus – Zeiterfassung
 
-> Wiedereinstiegspunkt für die nächste Session. Stand: **2026-07-29** · HEAD `5be564d`
+> Wiedereinstiegspunkt für die nächste Session. Stand: **2026-07-31** · HEAD `937fbf0`
 
 ## Was die App ist
 
@@ -15,6 +15,7 @@ Live unter **https://zeiterfassung.stratpool.pro** (Coolify auf Hostinger-VPS, D
 | DB | **SQLite** (better-sqlite3, WAL-Modus), Datei im Volume `/app/data` |
 | Frontend | React 18 + Vite, **Tailwind per CDN** mit inline StratPool-Token-Config in `index.html` |
 | UI-Code | Alles in **einer** Datei `src/App.jsx`, Inline-SVG-Icons |
+| Excel | `write-excel-file` v4, per Dynamic Import (eigener Vite-Chunk, ~72 kB) |
 | Deploy | Docker (`Dockerfile`) via Coolify, Domain + Let's-Encrypt-SSL |
 
 **Struktur:** `server/index.js` (Express-Routes), `server/db.js` (Schema + prepared statements),
@@ -23,9 +24,10 @@ Live unter **https://zeiterfassung.stratpool.pro** (Coolify auf Hostinger-VPS, D
 **Datenmodell:** `users`, `projects`, `activities` (FK→projects cascade, mit Tagessatz),
 `entries` (mit `billed`/`billed_at`; abgerechnete Einträge sind gesperrt).
 
-**Features (fertig):** Auth mit First-Run-Setup · Dashboard · Zeiterfassung (Start/Ende→Dauer) ·
-Projektverwaltung mit mehreren Tätigkeiten/Tagessätzen · Abrechnung (Zeitraum, als abgerechnet
-markieren, CSV-Export, PDF-Druck) · Backup Export/Import (JSON).
+**Features (fertig):** Auth mit First-Run-Setup · Dashboard · Zeiterfassung (Start/Ende→Dauer,
+Liste nach Datum absteigend) · Projektverwaltung mit mehreren Tätigkeiten/Tagessätzen ·
+Abrechnung (Zeitraum, Beträge je Position + Gesamtsumme, als abgerechnet markieren,
+**Excel-Export (.xlsx)**, CSV-Export, PDF-Druck) · Backup Export/Import (JSON).
 
 ## Aktueller CI-Stand ✅
 
@@ -47,6 +49,9 @@ Die App läuft seit **2026-07-28** vollständig im **StratPool Dark-Mode-CI** (A
    dort läuft aber ein **Docker-Container** auf Thomas' Rechner → `npm run dev` kollidiert.
    Für CI-Vorschau: eigenständigen Server auf freiem Port bauen+starten
    (`npm run build`, dann `PORT=3100 DATA_DIR=./scratch-... node server/index.js`).
+4. **`write-excel-file` v4 hat eine andere API als v3.** `writeXlsxFile(rows, opts)` gibt
+   `{ toBlob, toFile }` zurück — **kein** Promise und **kein** `fileName`-Option mehr. Ohne
+   `.toFile(name)` läuft der Export lautlos ins Leere (war Bug bis `937fbf0`).
 
 ## Deployment
 
@@ -68,9 +73,11 @@ Die App läuft seit **2026-07-28** vollständig im **StratPool Dark-Mode-CI** (A
 ## Letzte Commits
 
 ```
+937fbf0 fix(billing): trigger xlsx download via toFile (write-excel-file v4 API)
+b3015be fix(ui): reduce billing table width to avoid horizontal scroll
+df7922f feat(billing): show amounts per position + total, add Excel export
+bbc9663 fix(ui): sort time-tracking list by date, newest first
+2691aa7 docs: add project status / handoff notes
 5be564d fix(dev): load .env via --env-file-if-exists in dev/start scripts
 da8227d feat(ui): migrate app to StratPool dark-mode CI
-70e8a04 chore: add package-lock.json for reproducible installs
-c3e6522 fix(server): import crypto explicitly and require JWT_SECRET
-08a35f6 Zeiterfassung App - Initial commit
 ```
